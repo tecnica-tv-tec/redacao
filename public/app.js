@@ -155,7 +155,7 @@ const userName = (id) => { const u = S.users.find(u => u.id === id); return u ? 
 const repName = (p) => userName(p.reporterId) || p.reporterNome || '';
 const prodName = (p) => userName(p.produtorId) || p.produtorNome || '';
 const CARGO_DIRETOR = 'Diretor de Produção e Multimídia';
-const FUNCOES = [CARGO_DIRETOR, 'Chefe de reportagem', 'Produtor', 'Repórter', 'Repórter cinematográfico', 'Motorista', 'Editor de texto', 'Editor de imagens', 'Apresentador', 'Estagiário'];
+const FUNCOES = [CARGO_DIRETOR, 'Chefe de reportagem', 'Produtor', 'Repórter', 'Repórter cinematográfico', 'Motorista', 'Editor de texto', 'Editor de imagens', 'Apresentador', 'Coordenador Técnico', 'Técnico', 'Estagiário'];
 // funcionários cadastrados (inclui os nomes do cadastro antigo de cinegrafistas e motoristas)
 function funcionarios() {
   const o = S.org || {}, lista = (o.funcionarios || []).map(f => ({ nome: f.nome, funcao: f.funcao }));
@@ -178,6 +178,8 @@ const APELIDOS_FUNCAO = [
   [/^(editora?|edicao)$/, ['Editor de texto', 'Editor de imagens']],   // "Editor" sem especificar vale para os dois
   [/^apresentadora?$/, ['Apresentador']],
   [/^estagiari[oa]$/, ['Estagiário']],
+  [/^coordenadora? tecnic[oa]$/, ['Coordenador Técnico']],
+  [/^tecnic[oa]( .*)?$/, ['Técnico']],
 ];
 function funcoesDe(texto) {
   const t = String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ')
@@ -291,7 +293,7 @@ async function boot() {
   go((location.hash || (S.me.role === 'editor_imagem' ? '#edicao' : '#pautas')).slice(1));
 }
 function renderShell() {
-  const nav = [['pautas', 'Pautas'], ['materias', 'Matérias'], ['edicao', 'Edição'], ['calendario', 'Calendário'], ['espelho', 'Espelho'], ['busca', 'Busca'], ['relatorios', 'Relatórios'], ['programas', 'Telejornais'], ['equipe', 'Equipe'], ['log', 'Atividade']];
+  const nav = [['pautas', 'Pautas'], ['materias', 'Matérias'], ['edicao', 'Edição'], ['calendario', 'Calendário'], ['espelho', 'Espelho'], ['busca', 'Busca'], ['relatorios', 'Relatórios'], ['programas', 'Telejornais'], ['equipe', 'Equipe'], ['tecnica', 'Técnica'], ['log', 'Atividade']];
   $('#app').innerHTML = `
   <div class="shell ${S.perms.edit ? '' : 'lic-leitura'}">
     <header class="topbar">
@@ -341,7 +343,7 @@ function changePassword() {
 }
 
 async function go(view) {
-  if (!['pautas', 'materias', 'edicao', 'calendario', 'espelho', 'busca', 'relatorios', 'programas', 'equipe', 'log'].includes(view)) view = 'pautas';
+  if (!['pautas', 'materias', 'edicao', 'calendario', 'espelho', 'busca', 'relatorios', 'programas', 'equipe', 'tecnica', 'log'].includes(view)) view = 'pautas';
   if (S.view !== view) {
     if (S.pautaDirty && !(await autosavePauta()) && !confirm('A pauta ainda não pôde ser salva no sistema (veja o aviso ao lado de Salvar). Ela fica guardada como rascunho neste navegador. Sair mesmo assim?')) return;
     clearTimeout(S.pAutoTimer);
@@ -355,7 +357,7 @@ async function go(view) {
   S.view = view; history.replaceState(null, '', '#' + view);
   $$('[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === view));
   stopPolling();
-  ({ pautas: viewPautas, materias: viewMaterias, edicao: viewEdicao, calendario: viewCalendario, espelho: viewEspelho, busca: viewBusca, relatorios: viewRelatorios, programas: viewProgramas, equipe: viewEquipe, log: viewLog })[view]();
+  ({ pautas: viewPautas, materias: viewMaterias, edicao: viewEdicao, calendario: viewCalendario, espelho: viewEspelho, busca: viewBusca, relatorios: viewRelatorios, programas: viewProgramas, equipe: viewEquipe, tecnica: viewTecnica, log: viewLog })[view]();
 }
 window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (S.me && v && v !== S.view) go(v); });
 function stopPolling() { clearInterval(S.pollTimer); S.pollTimer = null; }

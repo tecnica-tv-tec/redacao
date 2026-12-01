@@ -874,3 +874,58 @@ textarea.mat-text { flex: 1; min-height: 320px; margin: 12px 18px; width: auto; 
 .fn-lic { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .fn-lic select { width: auto; }
 #fn-list { overflow-x: auto; }
+
+/* ---------- departamento técnica ---------- */
+.tcpage { max-width: 1400px; margin: 0 auto; }
+.tc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.tcpage .tc-head h1 { margin: 0; font-size: 22px; }
+.tc-head p { margin: 0; }
+.tc-grow { flex: 1; }
+.tc-abas { display: inline-flex; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px; }
+.tc-abas button { border: 0; background: transparent; color: var(--muted); padding: 6px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; }
+.tc-abas button.on { background: var(--panel-3); color: var(--text); }
+.tc-s-agendado { color: var(--blue); } .tc-s-agendado-h, .tc-s-andamento { color: var(--accent); } .tc-s-concluido { color: var(--green); } .tc-s-pendente { color: var(--purple); } .tc-s-cancelado { color: var(--red); }
+.tc-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 14px 0; }
+.tc-stat { background: var(--panel); border: 1px solid var(--line); border-top: 3px solid currentColor; border-radius: 10px; padding: 10px 14px; }
+.tc-stat b { display: block; font: 700 24px var(--mono); }
+.tc-stat span { color: var(--muted); font-size: 12px; }
+.tc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.tc-bar h2 { margin: 0; font-size: 17px; min-width: 190px; }
+.tc-bar select { width: auto; }
+.tc-cell { cursor: pointer; }
+.tc-cell.sel { background: var(--panel-2); }
+.tc-cell .cal-ev { background: var(--panel-3); }
+.tc-dia { margin-top: 18px; }
+.tc-dia-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.tc-dia-h h3 { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.tc-dia.hoje .tc-dia-h h3 { color: var(--accent); }
+.tc-job { display: grid; grid-template-columns: 90px minmax(0, 1fr) auto; gap: 14px; align-items: center; width: 100%; text-align: left; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid currentColor; border-radius: 10px; padding: 11px 14px; margin-bottom: 8px; cursor: pointer; }
+.tc-job:hover { background: var(--panel-2); }
+.tc-hora { color: var(--text); } .tc-hora b { display: block; font: 700 18px var(--mono); } .tc-hora small { color: var(--muted); font-family: var(--mono); }
+.tc-info { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.tc-tipo { font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #00bda0; }
+.tc-tipo em { font-style: normal; color: var(--red); margin-left: 8px; }
+.tc-titulo { color: var(--text); font-size: 14.5px; }
+.tc-meta { display: flex; flex-wrap: wrap; gap: 3px 16px; color: var(--muted); }
+.tc-meta b { color: #c3ccd8; font-weight: 600; }
+.tc-vazio { color: var(--muted); border: 1px dashed var(--line-2); border-radius: 10px; padding: 20px; text-align: center; }
+.tc-form { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+.tc-form > label { grid-column: span 3; display: grid; gap: 4px; align-content: start; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.tc-form > label input, .tc-form > label select, .tc-form > label textarea { width: 100%; min-width: 0; font-size: 13px; text-transform: none; letter-spacing: 0; }
+.tc-form > .c2 { grid-column: span 2; } .tc-form > .c6 { grid-column: 1 / -1; }
+.tc-form fieldset { border: 1px solid var(--line-2); border-radius: 8px; display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; padding: 10px; }
+.tc-form legend { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.tc-form fieldset p { margin: 0; width: 100%; }
+.tc-form .tc-check { display: flex; align-items: center; gap: 6px; }
+.tc-form fieldset input[type="text"] { flex: 1 1 100%; }
+@media (max-width: 760px) {
+  .tc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tc-bar h2 { flex: 0 0 100%; }
+  .tc-bar select { flex: 1 1 40%; min-width: 0; }
+  .tc-job { grid-template-columns: 64px minmax(0, 1fr); gap: 10px; }
+  .tc-job .pill { grid-column: 2; justify-self: start; }
+  .tc-hora b { font-size: 15px; }
+  .tc-cell .cal-ev { background: currentColor; }
+  .tc-cell .cal-more { display: none; }
+  .tc-form > label, .tc-form > .c2 { grid-column: 1 / -1; }
+}

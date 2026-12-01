@@ -216,6 +216,39 @@ window.createSupabaseAdapter = function (sb) {
     return { ok: true };
   });
 
+  // técnica (cronograma do departamento)
+  const TC_CAMPOS = ['data', 'inicio', 'fim', 'tipo', 'titulo', 'local', 'responsaveis', 'equipamentos', 'prioridade', 'status', 'obs'];
+  const tcDb = (res) => {
+    if (res.error && /tecnica_trabalhos/.test(res.error.message) && /does not exist|schema cache/i.test(res.error.message)) fail('A área Técnica ainda não foi criada no banco de dados (supabase/tecnica.sql).');
+    if (res.error && res.error.code === '42501') fail('Sua licença não permite esta ação.', 403);
+    return check(res);
+  };
+  const tcRow = (b) => Object.assign(Object.fromEntries(TC_CAMPOS.filter(k => b[k] !== undefined).map(k => [k, b[k]])), { updated_by: me.id, updated_at: new Date().toISOString() });
+  on('GET', '/api/tecnica', async (b, p, q) => {
+    let qb = sb.from('tecnica_trabalhos').select('*').eq('org_id', me.orgId);
+    if (q.from) qb = qb.gte('data', q.from);
+    if (q.to) qb = qb.lte('data', q.to);
+    if (q.status) qb = qb.eq('status', q.status);
+    return tcDb(await qb.order('data').order('inicio').limit(1000));
+  });
+  on('POST', '/api/tecnica', async (b) => {
+    const row = tcDb(await sb.from('tecnica_trabalhos').insert(Object.assign(tcRow(b), { org_id: me.orgId })).select().single());
+    await log('técnica', `Criou ${row.titulo}`);
+    return row;
+  });
+  on('PUT', '/api/tecnica/:id', async (b, p) => {
+    const rows = tcDb(await sb.from('tecnica_trabalhos').update(tcRow(b)).eq('id', p.id).select());
+    if (!rows.length) fail('Trabalho não encontrado ou sem permissão.', 404);
+    await log('técnica', `Atualizou ${rows[0].titulo}`);
+    return rows[0];
+  });
+  on('DELETE', '/api/tecnica/:id', async (b, p) => {
+    const rows = tcDb(await sb.from('tecnica_trabalhos').delete().eq('id', p.id).select());
+    if (!rows.length) fail('Trabalho não encontrado ou sem permissão.', 404);
+    await log('técnica', `Excluiu ${rows[0].titulo}`);
+    return { ok: true };
+  });
+
   // pautas
   on('GET', '/api/pautas', async (b, p, q) => {
     let qb = sb.from('pautas').select('*').eq('org_id', me.orgId).eq('deleted', false);

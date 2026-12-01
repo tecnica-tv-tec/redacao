@@ -15,7 +15,7 @@ const SESSION_DAYS = 7;
 const LOCK_MS = 60 * 1000;
 
 // ---------------------------------------------------------------- banco
-let db = { orgs: [], users: [], sessions: [], programs: [], pautas: [], rundowns: [], items: [], logs: [], capas: [] };
+let db = { orgs: [], users: [], sessions: [], programs: [], pautas: [], rundowns: [], items: [], logs: [], capas: [], tecnica: [] };
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 if (fs.existsSync(DB_FILE)) {
   db = Object.assign(db, JSON.parse(fs.readFileSync(DB_FILE, 'utf8')));
@@ -323,6 +323,31 @@ route('PUT', '/api/me/capas/:data', async (req, res, { user, params, body }) => 
   if (!c) db.capas.push(c = { userId: user.id, data: params.data });
   Object.assign(c, { at: Number(body.at) || Date.now(), conteudo: body.conteudo });
   save(); send(res, 200, { ok: true });
+});
+
+// --- técnica: cronograma do departamento (gravação exige licença Edição ou Geral, ver bloqueio geral)
+const TC_STATUS = ['agendado', 'andamento', 'concluido', 'pendente', 'cancelado'];
+function tcDados(body, base) {
+  const t = Object.assign({ inicio: '', fim: '', tipo: 'Manutenção', titulo: '', local: '', responsaveis: [], equipamentos: '', prioridade: 'Normal', status: 'agendado', obs: '' }, base);
+  for (const k of ['data', 'inicio', 'fim', 'tipo', 'titulo', 'local', 'equipamentos', 'prioridade', 'status', 'obs']) if (body[k] !== undefined) t[k] = String(body[k]).trim().slice(0, 4000);
+  if (Array.isArray(body.responsaveis)) t.responsaveis = body.responsaveis.map(n => String(n).trim().slice(0, 80)).filter(Boolean).slice(0, 30);
+  return t.titulo && /^\d{4}-\d{2}-\d{2}$/.test(t.data) && TC_STATUS.includes(t.status) ? t : null;
+}
+route('GET', '/api/tecnica', async (req, res, { user, query }) => {
+  send(res, 200, db.tecnica.filter(t => t.orgId === user.orgId && (!query.from || t.data >= query.from) && (!query.to || t.data <= query.to) && (!query.status || t.status === query.status)));
+});
+route('POST', '/api/tecnica', async (req, res, { user, body }) => {
+  const t = tcDados(body, {}); if (!t) return err(res, 400, 'Informe o serviço e a data.');
+  Object.assign(t, { id: uid(), orgId: user.orgId }); db.tecnica.push(t); log(user.orgId, user, 'técnica', `Criou ${t.titulo}`); save(); send(res, 201, t);
+});
+route('PUT', '/api/tecnica/:id', async (req, res, { user, body, params }) => {
+  const atual = db.tecnica.find(t => t.id === params.id && t.orgId === user.orgId); if (!atual) return err(res, 404, 'Trabalho não encontrado.');
+  const t = tcDados(body, atual); if (!t) return err(res, 400, 'Informe o serviço e a data.');
+  Object.assign(atual, t); log(user.orgId, user, 'técnica', `Atualizou ${atual.titulo}`); save(); send(res, 200, atual);
+});
+route('DELETE', '/api/tecnica/:id', async (req, res, { user, params }) => {
+  const i = db.tecnica.findIndex(t => t.id === params.id && t.orgId === user.orgId); if (i < 0) return err(res, 404, 'Trabalho não encontrado.');
+  const [t] = db.tecnica.splice(i, 1); log(user.orgId, user, 'técnica', `Excluiu ${t.titulo}`); save(); send(res, 200, { ok: true });
 });
 
 route('PUT', '/api/me/password', async (req, res, { user, body }) => {
