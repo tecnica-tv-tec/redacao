@@ -242,7 +242,15 @@ window.createSupabaseAdapter = function (sb) {
     await log('técnica', `Atualizou ${rows[0].titulo}`);
     return rows[0];
   });
-  on('DELETE', '/api/tecnica/:id', async (b, p) => {
+  on('DELETE', '/api/tecnica/:id', async (b, p, q) => {
+    if (q.serie) {   // este dia e os próximos com o mesmo serviço, tipo e horário
+      const t = tcDb(await sb.from('tecnica_trabalhos').select('*').eq('id', p.id).maybeSingle());
+      if (!t) fail('Trabalho não encontrado.', 404);
+      const apagados = tcDb(await sb.from('tecnica_trabalhos').delete().eq('org_id', me.orgId).eq('titulo', t.titulo).eq('tipo', t.tipo).eq('inicio', t.inicio).eq('fim', t.fim).gte('data', t.data).select('id'));
+      if (!apagados.length) fail('Sem permissão para excluir.', 403);
+      await log('técnica', `Excluiu ${t.titulo} de ${t.data} em diante (${apagados.length})`);
+      return { ok: true, excluidos: apagados.length };
+    }
     const rows = tcDb(await sb.from('tecnica_trabalhos').delete().eq('id', p.id).select());
     if (!rows.length) fail('Trabalho não encontrado ou sem permissão.', 404);
     await log('técnica', `Excluiu ${rows[0].titulo}`);

@@ -345,8 +345,13 @@ route('PUT', '/api/tecnica/:id', async (req, res, { user, body, params }) => {
   const t = tcDados(body, atual); if (!t) return err(res, 400, 'Informe o serviço e a data.');
   Object.assign(atual, t); log(user.orgId, user, 'técnica', `Atualizou ${atual.titulo}`); save(); send(res, 200, atual);
 });
-route('DELETE', '/api/tecnica/:id', async (req, res, { user, params }) => {
+route('DELETE', '/api/tecnica/:id', async (req, res, { user, params, query }) => {
   const i = db.tecnica.findIndex(t => t.id === params.id && t.orgId === user.orgId); if (i < 0) return err(res, 404, 'Trabalho não encontrado.');
+  if (query.serie) {   // este dia e os próximos com o mesmo serviço, tipo e horário
+    const b = db.tecnica[i], antes = db.tecnica.length;
+    db.tecnica = db.tecnica.filter(t => !(t.orgId === b.orgId && t.titulo === b.titulo && t.tipo === b.tipo && t.inicio === b.inicio && t.fim === b.fim && t.data >= b.data));
+    const n = antes - db.tecnica.length; log(user.orgId, user, 'técnica', `Excluiu ${b.titulo} de ${b.data} em diante (${n})`); save(); return send(res, 200, { ok: true, excluidos: n });
+  }
   const [t] = db.tecnica.splice(i, 1); log(user.orgId, user, 'técnica', `Excluiu ${t.titulo}`); save(); send(res, 200, { ok: true });
 });
 

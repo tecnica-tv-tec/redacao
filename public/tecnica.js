@@ -1,7 +1,7 @@
 // =============================================================== TÉCNICA (cronograma e calendário do departamento técnico)
 // Todos consultam; quem tem licença Edição ou Geral cadastra, altera e exclui.
 'use strict';
-const TC_TIPOS = ['Manutenção', 'Transmissão ao vivo', 'Montagem de estúdio', 'Instalação', 'Apoio a pauta', 'TI e redes'];
+const TC_TIPOS = ['Manutenção', 'Transmissão ao vivo', 'Montagem de estúdio', 'Instalação', 'Apoio a pauta', 'TI e redes', 'Programa'];
 const TC_STATUS = [['agendado', 'Agendado'], ['andamento', 'Em andamento'], ['concluido', 'Concluído'], ['pendente', 'Pendente'], ['cancelado', 'Cancelado']];
 const TC_FUNCOES = ['Técnico', 'Coordenador Técnico'];
 
@@ -11,6 +11,8 @@ const tcData = (d, o) => new Date(d + 'T12:00:00').toLocaleDateString('pt-BR', o
 const tcMaius = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const tcEquipe = () => [...new Set(funcionarios().filter(f => temFuncao(f, TC_FUNCOES)).map(f => f.nome))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 const tcResp = (t) => (t.responsaveis || []).join(', ');
+// compromisso que se repete: mesmo serviço, tipo e horário
+const tcMesmaSerie = (a, b) => a.titulo === b.titulo && a.tipo === b.tipo && a.inicio === b.inicio && a.fim === b.fim;
 // período mostrado: o mês do calendário ou a semana do cronograma
 function tcPeriodo() {
   const s = S.tc;
@@ -128,7 +130,7 @@ function tcFormulario(trab, quando) {
       ${campo('Equipamentos', 'equipamentos', 'text', 'c6', 'maxlength="400"')}
       <label class="c6">Observações<textarea name="obs" rows="3" maxlength="4000" ${ro}>${esc(t.obs)}</textarea></label>
       <div class="err c6" id="tc-erro"></div></form>`,
-    { footer: `${trab && pode ? '<button class="btn danger" id="tc-excluir" style="margin-right:auto">Excluir</button>' : ''}<button class="btn" data-close>${pode ? 'Cancelar' : 'Fechar'}</button>${pode ? '<button class="btn primary" form="tc-form" id="tc-salvar">Salvar</button>' : ''}` });
+    { footer: `${trab && pode ? '<span class="tc-excluir"><button class="btn danger" id="tc-excluir">Excluir</button><button class="btn danger" id="tc-excluir-serie" hidden></button></span>' : ''}<button class="btn" data-close>${pode ? 'Cancelar' : 'Fechar'}</button>${pode ? '<button class="btn primary" form="tc-form" id="tc-salvar">Salvar</button>' : ''}` });
   const form = $('#tc-form', md.el), erro = (m) => { $('#tc-erro', md.el).textContent = m; };
   form.onsubmit = async (e) => {
     e.preventDefault(); if (!pode) return;
@@ -142,6 +144,20 @@ function tcFormulario(trab, quando) {
       md.close(); toast('Trabalho salvo.'); tcIr(corpo.data); viewTecnica();
     } catch (er) { erro(er.message); botao.disabled = false; }
   };
+  // repetido nos próximos dias (ex.: programa diário): permite remover a sequência a partir desta data
+  const serie = $('#tc-excluir-serie', md.el);
+  if (serie) api('GET', `/api/tecnica?from=${trab.data}`).then(l => {
+    const n = l.filter(x => tcMesmaSerie(x, trab)).length;
+    if (n < 2 || !md.el.isConnected) return;
+    $('#tc-excluir', md.el).textContent = 'Excluir só este dia';
+    serie.textContent = 'Excluir este e os próximos'; serie.hidden = false;
+    serie.onclick = async () => {
+      if (!confirm(`Excluir "${trab.titulo}" de ${fmtDate(trab.data)} em diante? São ${n} dias, e essa ação não pode ser desfeita.`)) return;
+      serie.disabled = true;
+      try { const r = await api('DELETE', `/api/tecnica/${trab.id}?serie=1`); md.close(); toast(`${r.excluidos} compromisso(s) excluído(s).`); viewTecnica(); }
+      catch (er) { erro(er.message); serie.disabled = false; }
+    };
+  }).catch(() => { /* sem a contagem, fica só a exclusão do dia */ });
   const excluir = $('#tc-excluir', md.el);
   if (excluir) excluir.onclick = async () => {
     if (!confirm(`Excluir o trabalho "${t.titulo}"? Essa ação não pode ser desfeita.`)) return;

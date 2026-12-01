@@ -974,3 +974,4 @@ textarea.mat-text { flex: 1; min-height: 320px; margin: 12px 18px; width: auto; 
   .cl-tab th.cl-q { font-size: 9px; letter-spacing: 0; }
   .cl-tab th:nth-child(2) { overflow: hidden; text-overflow: ellipsis; }
 }
+.tc-excluir { display: inline-flex; flex-wrap: wrap; gap: 8px; margin-right: auto; }
