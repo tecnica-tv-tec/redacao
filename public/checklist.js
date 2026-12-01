@@ -68,7 +68,7 @@ async function viewChecklists() {
   lista = lista.map(c => (clPendente(c.id) || { c }).c).sort((a, b) => b.data.localeCompare(a.data) || a.titulo.localeCompare(b.titulo, 'pt-BR'));
   const cartao = (c) => {
     const total = clValidos(c).length, falta = clFaltando(c).length;
-    return `<button class="cl-card" data-cl="${c.id}"><span class="cl-quando">${fmtDate(c.data)}${c.dataVolta && c.dataVolta !== c.data ? ' → ' + fmtDate(c.dataVolta) : ''}</span><b>${esc(c.titulo)}</b>
+    return `<button class="cl-card" data-cl="${c.id}"><span class="cl-quando">${fmtDate(c.data)}${c.dataVolta && c.dataVolta !== c.data ? ' → ' + fmtDate(c.dataVolta) : ''}</span><b>${esc(c.titulo)}</b>${c.local ? `<span class="cl-nota">Local: ${esc(c.local)}</span>` : ''}
       ${CL_LADOS.map(([k, r]) => { const n = clConta(c, k); return `<span class="cl-barra ${total && n === total ? 'ok' : ''}"><span>${r}</span><i><u style="width:${total ? n / total * 100 : 0}%"></u></i><span class="mono">${n}/${total}</span></span>`; }).join('')}
       <span class="cl-nota ${falta ? 'falta' : ''}">${falta ? `⚠ ${falta} item(ns) sem retorno` : esc([c.respIda, c.respVolta].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(' · ') || 'Sem responsável')}</span></button>`;
   };
@@ -83,7 +83,8 @@ async function viewChecklists() {
 }
 function clNovo(lista) {
   const md = modal('Novo check list', `<form id="cl-novo" autocomplete="off">
-      <div class="field"><label>Evento / local<input type="text" name="titulo" required maxlength="160" placeholder="Ex.: CIJUN"></label></div>
+      <div class="field"><label>Nome do evento<input type="text" name="titulo" required maxlength="160" placeholder="Ex.: Transmissão CIJUN"></label></div>
+      <div class="field"><label>Local<input type="text" name="local" maxlength="160" placeholder="Ex.: Paço Municipal"></label></div>
       <div class="row2"><div class="field"><label>Data da ida<input type="date" name="data" required value="${today()}"></label></div>
         <div class="field"><label>Data da volta (opcional)<input type="date" name="dataVolta"></label></div></div>
       <div class="field"><label>Itens<select name="base"><option value="">Padrão da emissora (${CL_PADRAO.length} itens)</option>${lista.map(c => `<option value="${c.id}">Copiar de: ${esc(c.titulo)} — ${fmtDate(c.data)}</option>`).join('')}<option value="vazio">Começar em branco</option></select></label></div>
@@ -96,7 +97,7 @@ function clNovo(lista) {
     const itens = origem ? clValidos(origem).map(i => clItem(i.qtd, i.nome)) : v.base === 'vazio' ? [clItem()] : CL_PADRAO.map(([q, n]) => clItem(q, n));
     $('#cl-criar', md.el).disabled = true;
     try {
-      const novo = await api('POST', '/api/checklists', { titulo: v.titulo.trim(), data: v.data, dataVolta: v.dataVolta || '', respIda: '', respVolta: '', obs: '', itens });
+      const novo = await api('POST', '/api/checklists', { titulo: v.titulo.trim(), local: v.local.trim(), data: v.data, dataVolta: v.dataVolta || '', respIda: '', respVolta: '', obs: '', itens });
       md.close(); S.tc.cl = String(novo.id); clAbrir(novo.id);
     } catch (er) { $('#cl-erro', md.el).textContent = er.message; $('#cl-criar', md.el).disabled = false; }
   };
@@ -121,7 +122,7 @@ function clEditor(c) {
     <div class="cl-acoes"><button class="btn" data-cl-voltar>‹ Todos os check lists</button><span id="cl-aviso" class="hint">${pode ? 'As alterações são salvas automaticamente.' : 'Somente consulta (licença de leitura).'}</span><div class="tc-grow"></div>
       <button class="btn" data-cl-imp>Imprimir</button><button class="btn" data-cl-pdf>Baixar PDF</button>${pode ? '<button class="btn danger" data-cl-excluir>Excluir</button>' : ''}</div>
     <datalist id="cl-nomes">${nomes.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
-    <div class="card"><div class="pad cl-dados">${campo('Evento / local', 'titulo', 'text', 'maxlength="160"')}${campo('Data da ida', 'data', 'date')}${campo('Data da volta', 'dataVolta', 'date')}
+    <div class="card"><div class="pad cl-dados">${campo('Nome do evento', 'titulo', 'text', 'maxlength="160"')}${campo('Local', 'local', 'text', 'maxlength="160" placeholder="Onde será"')}${campo('Data da ida', 'data', 'date')}${campo('Data da volta', 'dataVolta', 'date')}
       ${campo('Responsável pela ida', 'respIda', 'text', 'list="cl-nomes" maxlength="80" placeholder="Escolha ou digite"')}${campo('Responsável pela volta', 'respVolta', 'text', 'list="cl-nomes" maxlength="80" placeholder="Escolha ou digite"')}</div></div>
     <div class="card"><table class="cl-tab"><thead><tr><th class="cl-q">Qtd.</th><th>Equipamento</th>${CL_LADOS.map(([k, r]) => `<th class="cl-m">${r}<small id="cl-n-${k}"></small>${pode ? `<button type="button" class="btn sm" data-cl-todos="${k}">Todos</button>` : ''}</th>`).join('')}${pode ? '<th class="cl-x"></th>' : ''}</tr></thead><tbody id="cl-itens"></tbody></table>
       <div class="pad">${pode ? '<button class="btn" data-cl-add>+ Adicionar item</button> ' : ''}<span id="cl-falta" class="cl-nota falta"></span></div></div>
@@ -179,7 +180,7 @@ function clEditor(c) {
 const clFolha = (c, lado) => ({ data: fmtDate(lado === 'ida' ? c.data : c.dataVolta), resp: lado === 'ida' ? c.respIda : c.respVolta });
 function clImprimir(c) {
   doPrint(CL_LADOS.map(([k, r], n) => { const f = clFolha(c, k); return `<div class="cl-folha" ${n ? 'style="break-before:page"' : ''}>
-    <img class="list-logo" src="${esc(orgLogo())}" alt=""><h1 style="text-align:center">CHECK LIST — ${r.toUpperCase()}</h1><p style="text-align:center">${esc(c.titulo)}${f.data ? ' · ' + f.data : ''}</p>
+    <img class="list-logo" src="${esc(orgLogo())}" alt=""><h1 style="text-align:center">CHECK LIST — ${r.toUpperCase()}</h1><p style="text-align:center"><b>Evento:</b> ${esc(c.titulo)}${c.local ? `<br><b>Local:</b> ${esc(c.local)}` : ''}${f.data ? `<br><b>Data:</b> ${f.data}` : ''}</p>
     <ul>${clValidos(c).map(i => `<li>${i[k] ? '☒' : '☐'} ${esc(clTexto(i))}</li>`).join('')}</ul>
     ${c.obs.trim() ? `<p style="white-space:pre-wrap"><b>Observações:</b> ${esc(c.obs.trim())}</p>` : ''}<p style="margin-top:14mm"><b>Responsável:</b> ${esc(f.resp) || '______________________________'}</p></div>`; }).join(''));
 }
@@ -207,7 +208,7 @@ function clDesenhar(doc, c, logo) {
     escreve('CHECK LIST', W / 2, 40, 16, 'bold', B, { align: 'center' });
     escreve(`${r.toUpperCase()}:${f.data ? ' ' + f.data : ''}`, W / 2, 48, 12, 'bold', [20, 22, 26], { align: 'center' });
     let y = 57;
-    quebra(`Evento / local: ${c.titulo}`, W - 2 * M, 11).forEach(l => { escreve(l, M, y, 11); y += 5.2; });
+    [`Evento: ${c.titulo}`, c.local ? `Local: ${c.local}` : ''].filter(Boolean).forEach(t => quebra(t, W - 2 * M, 11).forEach(l => { escreve(l, M, y, 11); y += 5.2; }));
     doc.setDrawColor(...B); doc.setLineWidth(0.6); doc.line(M, y - 1, W - M, y - 1); y += 6;
     const itens = clValidos(c);
     itens.forEach(i => {

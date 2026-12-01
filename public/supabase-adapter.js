@@ -250,9 +250,10 @@ window.createSupabaseAdapter = function (sb) {
   });
 
   // check lists de equipamentos (aba dentro de Técnica)
-  const CL_COL = { titulo: 'titulo', data: 'data', dataVolta: 'data_volta', respIda: 'resp_ida', respVolta: 'resp_volta', obs: 'obs', itens: 'itens' };
+  const CL_COL = { titulo: 'titulo', local: 'local', data: 'data', dataVolta: 'data_volta', respIda: 'resp_ida', respVolta: 'resp_volta', obs: 'obs', itens: 'itens' };
   const clDb = (res) => {
     if (res.error && /tecnica_checklists/.test(res.error.message) && /does not exist|schema cache/i.test(res.error.message)) fail('Os check lists ainda não foram criados no banco de dados (supabase/checklists.sql).');
+    if (res.error && /'local' column|column .*local.* does not exist/i.test(res.error.message)) fail('Falta atualizar o banco de dados (supabase/checklists.sql).');
     if (res.error && res.error.code === '42501') fail('Sua licença não permite esta ação.', 403);
     return check(res);
   };

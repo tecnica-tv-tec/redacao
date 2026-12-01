@@ -352,8 +352,8 @@ route('DELETE', '/api/tecnica/:id', async (req, res, { user, params }) => {
 
 // --- check lists de equipamentos
 function clDados(body, base) {
-  const c = Object.assign({ titulo: '', data: '', dataVolta: '', respIda: '', respVolta: '', obs: '', itens: [] }, base);
-  for (const k of ['titulo', 'data', 'dataVolta', 'respIda', 'respVolta', 'obs']) if (body[k] !== undefined) c[k] = String(body[k] || '').slice(0, 4000);
+  const c = Object.assign({ titulo: '', local: '', data: '', dataVolta: '', respIda: '', respVolta: '', obs: '', itens: [] }, base);
+  for (const k of ['titulo', 'local', 'data', 'dataVolta', 'respIda', 'respVolta', 'obs']) if (body[k] !== undefined) c[k] = String(body[k] || '').slice(0, 4000);
   if (Array.isArray(body.itens)) c.itens = body.itens.slice(0, 300).map(i => ({ qtd: String((i && i.qtd) || '').slice(0, 10), nome: String((i && i.nome) || '').slice(0, 120), ida: !!(i && i.ida), volta: !!(i && i.volta) }));
   return c.titulo.trim() && /^\d{4}-\d{2}-\d{2}$/.test(c.data) ? c : null;
 }

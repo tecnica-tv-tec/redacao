@@ -13,6 +13,7 @@ create table if not exists public.tecnica_checklists (
   updated_by  uuid default auth.uid() references public.profiles(id) on delete set null,
   updated_at  timestamptz not null default now()
 );
+alter table public.tecnica_checklists add column if not exists local text not null default '';
 create index if not exists checklists_org_data_idx on public.tecnica_checklists(org_id, data);
 alter table public.tecnica_checklists enable row level security;
 revoke all on public.tecnica_checklists from anon;

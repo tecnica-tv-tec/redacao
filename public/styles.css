@@ -946,7 +946,6 @@ textarea.mat-text { flex: 1; min-height: 320px; margin: 12px 18px; width: auto; 
 #cl-aviso.erro { color: var(--red); }
 .cl-dados { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
 .cl-dados label { grid-column: span 2; display: grid; gap: 4px; align-content: start; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
-.cl-dados label:nth-child(n+4) { grid-column: span 3; }
 .cl-dados label.cl-largo { grid-column: 1 / -1; }
 .cl-dados input, .cl-dados textarea { width: 100%; min-width: 0; font-size: 13px; text-transform: none; letter-spacing: 0; color: var(--text); }
 .cl-tab { width: 100%; border-collapse: collapse; table-layout: fixed; }
@@ -962,7 +961,7 @@ textarea.mat-text { flex: 1; min-height: 320px; margin: 12px 18px; width: auto; 
 .cl-tab tr.falta td { background: rgba(224, 165, 38, .12); }
 #print-area .cl-folha ul { list-style: none; padding: 0; margin: 6mm 0; font-size: 11.5pt; line-height: 1.75; }
 @media (max-width: 760px) {
-  .cl-dados label, .cl-dados label:nth-child(n+4) { grid-column: 1 / -1; }
+  .cl-dados label { grid-column: 1 / -1; }
   .cl-tab .cl-q { width: 38px; }
   .cl-tab .cl-m { width: 44px; }
   .cl-tab .cl-x { width: 32px; }
