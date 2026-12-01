@@ -68,7 +68,7 @@ Login de demonstração: `admin@demo.local` / `demo1234`. Também existem `chefe
 
 - **Equipe → Funcionários:** cadastro de nome e função (não cria login). Pode mexer: Administrador, Diretor de Produção e Multimídia e Chefe de reportagem.
 - Na pauta, o bloco **Equipe** tem Produtor, Repórter, Repórter cinematográfico, Motorista e Editor de imagens, com sugestões do cadastro e digitação livre.
-- Cargo de acesso **Diretor de Produção e Multimídia:** gerencia telejornais e funcionários, aprova espelhos e exclui pautas. A gestão de contas continua só com o Administrador.
+- Cargo de acesso **Diretor de Produção e Multimídia:** gerencia telejornais, aprova espelhos e exclui pautas. A aba **Equipe** (contas, licenças, funcionários e identidade) é visível e usada só pelo Administrador, que pode autorizar novos administradores. Em um banco já existente, rode `supabase/equipe-admin.sql`.
 
 ## Licenças por usuário
 

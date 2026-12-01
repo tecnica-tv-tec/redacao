@@ -298,7 +298,7 @@ function renderShell() {
   <div class="shell ${S.perms.edit ? '' : 'lic-leitura'}">
     <header class="topbar">
       <div class="brand"><span class="dot"></span> REDAÇÃO TVTEC JUNDIAÍ</div>
-      <nav class="nav">${nav.filter(([k]) => k !== 'espelho' || S.perms.rundown).map(([k, l]) => `<button data-go="${k}">${l}</button>`).join('')}</nav>
+      <nav class="nav">${nav.filter(([k]) => (k !== 'espelho' || S.perms.rundown) && (k !== 'equipe' || S.perms.manageUsers)).map(([k, l]) => `<button data-go="${k}">${l}</button>`).join('')}</nav>
       <div class="spacer"></div>
       <form id="gsearch-f" class="gsearch" role="search"><input type="search" id="gsearch" placeholder="Buscar pautas e matérias…" aria-label="Buscar pautas e matérias"></form>
       <span class="clock" id="clock">--:--:--</span>
@@ -354,6 +354,7 @@ async function go(view) {
     S.pautaDirty = false;
   }
   if (view === 'espelho' && !S.perms.rundown) { view = 'pautas'; toast('O espelho exige a licença Geral. Fale com o administrador.', true); }
+  if (view === 'equipe' && !S.perms.manageUsers) { view = 'pautas'; toast('A área Equipe é exclusiva dos administradores.', true); }
   S.view = view; history.replaceState(null, '', '#' + view);
   $$('[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === view));
   stopPolling();
@@ -2480,7 +2481,7 @@ async function viewEquipe() {
         <div><button class="btn primary">Adicionar</button></div>
       </form>
       <p class="hint"><b>Licenças</b> (o que a pessoa pode fazer): <b>Leitura</b> só consulta, baixa PDF e imprime · <b>Edição</b> também cria e edita pautas e matérias · <b>Geral</b> tem tudo, incluindo o espelho do jornal. Administradores sempre têm Geral.</p>
-      <p class="hint">Permissões da função: <b>Administrador</b> gerencia equipe e tudo mais · <b>Diretor de Produção e Multimídia</b> gerencia telejornais e funcionários, aprova espelhos e exclui pautas · <b>Chefe de reportagem</b> e <b>Editor</b> fecham e aprovam espelhos · <b>Produtor</b> cria e exclui pautas · <b>Repórter</b>, <b>Apresentador</b> e <b>Estagiário</b> editam pautas e laudas.</p>
+      <p class="hint">Permissões da função: <b>Administrador</b> gerencia equipe e tudo mais · <b>Diretor de Produção e Multimídia</b> gerencia telejornais, aprova espelhos e exclui pautas · <b>Chefe de reportagem</b> e <b>Editor</b> fecham e aprovam espelhos · <b>Produtor</b> cria e exclui pautas · <b>Repórter</b>, <b>Apresentador</b> e <b>Estagiário</b> editam pautas e laudas.</p>
     </div></div>` : ''}
     ${S.perms.managePrograms ? `<div class="card"><div class="pad"><h3 style="margin-top:0">Funcionários</h3>
       <p class="hint" style="margin-top:0">Cadastre quem trabalha na redação e a função de cada pessoa. Os nomes aparecem como sugestão nos campos de <b>Equipe</b> da pauta, onde também dá para escrever um nome à mão. Quem tem duas funções pode ser cadastrado com as duas juntas (ex.: <b>Repórter cinematográfico e Editor</b>) e aparece na lista de cada uma. ${adm ? 'Em <b>Licença</b> você autoriza o que cada pessoa acessa: <b>Leitura</b> só consulta · <b>Edição</b> também cria e edita pautas e matérias · <b>Geral</b> inclui o espelho. Quem ainda não tem login recebe o botão <b>Dar acesso</b>.' : 'A licença de cada pessoa é definida pelo administrador.'}</p>
@@ -2528,15 +2529,21 @@ async function viewEquipe() {
         ${livres.length ? `<div class="field"><label>Já tem login com outro nome?<select name="conta"><option value="">Não, é um acesso novo</option>${livres.map(u => `<option value="${u.id}">${esc(u.name)} — ${esc(u.email)}</option>`).join('')}</select></label><div class="hint">Ao vincular, o nome da conta passa a ser “${esc(f.nome)}”.</div></div>` : ''}
         <div id="fa-novo"><div class="field"><label>E-mail corporativo<input type="email" name="email" required></label></div>
           ${SUPA_MODE ? '' : '<div class="field"><label>Senha inicial (mín. 8)<input type="password" name="password" required minlength="8" autocomplete="new-password"></label></div>'}
-          <div class="field"><label>Perfil<select name="role">${opts(S.roles.map(r => [r.id, r.label]).filter(r => r[0] !== 'admin'), perfilSugerido(f.funcao))}</select></label></div></div>
+          <div class="field"><label>Perfil<select name="role">${opts(S.roles.map(r => [r.id, r.label]), perfilSugerido(f.funcao))}</select></label></div></div>
         <div class="field"><label>Licença<select name="licenca">${opts(LICENCAS, 'leitura')}</select></label></div>
         ${SUPA_MODE ? '<p class="hint">Em um acesso novo, a pessoa entra em “Criar conta” com este e-mail.</p>' : ''}
         <div class="err" id="faerr"></div><button class="btn primary">Autorizar</button></form>`);
       const form = $('#fa', md.el);
-      if (form.conta) form.conta.onchange = () => { const novo = $('#fa-novo', md.el); novo.hidden = !!form.conta.value; $$('input, select', novo).forEach(c => { c.disabled = novo.hidden; }); };
+      // administrador sempre tem a licença Geral
+      form.role.onchange = () => { const adm = form.role.value === 'admin'; if (adm) form.licenca.value = 'geral'; form.licenca.disabled = adm; };
+      if (form.conta) form.conta.onchange = () => { const novo = $('#fa-novo', md.el); novo.hidden = !!form.conta.value; $$('input, select', novo).forEach(c => { c.disabled = novo.hidden; }); form.licenca.disabled = false; if (!novo.hidden) form.role.onchange(); };
       form.onsubmit = async (ev) => {
         ev.preventDefault();
         const v = Object.fromEntries(new FormData(form));
+        if (v.role === 'admin') {
+          v.licenca = 'geral';
+          if (!confirm(`Dar acesso de ADMINISTRADOR a ${f.nome} (${v.email})?\n\nA pessoa terá controle total: equipe, licenças, novos administradores e identidade da emissora.`)) return;
+        }
         try {
           if (v.conta) await api('PUT', '/api/users/' + v.conta, { name: f.nome, ...(S.users.find(u => u.id === v.conta).role === 'admin' ? {} : { licenca: v.licenca }) });
           else await api('POST', '/api/users', { name: f.nome, email: v.email, password: v.password, role: v.role, licenca: v.licenca });
@@ -2603,7 +2610,8 @@ async function viewEquipe() {
       toast('Identidade da emissora salva.');
     } catch (er) { toast(er.message, true); }
   };
-  $('#nu').onsubmit = async (e) => { e.preventDefault(); try { await api('POST', '/api/users', Object.fromEntries(new FormData(e.target))); toast(SUPA_MODE ? 'Convite registrado.' : 'Usuário criado.'); viewEquipe(); } catch (er) { toast(er.message, true); } };
+  $('#nu').role.onchange = (e) => { const adm = e.target.value === 'admin', lic = $('#nu').licenca; if (adm) lic.value = 'geral'; lic.disabled = adm; };
+  $('#nu').onsubmit = async (e) => { e.preventDefault(); const dados = Object.fromEntries(new FormData(e.target)); if (dados.role === 'admin') { dados.licenca = 'geral'; if (!confirm(`Dar acesso de ADMINISTRADOR a ${dados.email}? A pessoa terá controle total do sistema.`)) return; } try { await api('POST', '/api/users', dados); toast(SUPA_MODE ? 'Convite registrado.' : 'Usuário criado.'); viewEquipe(); } catch (er) { toast(er.message, true); } };
   $$('[data-invdel]').forEach(b => b.onclick = async () => { try { await api('DELETE', '/api/invites/' + b.closest('tr').dataset.inv); viewEquipe(); } catch (er) { toast(er.message, true); } });
   $('#main').onchange = async (e) => {
     if (e.target.matches('[data-lic]')) { try { await api('PUT', '/api/users/' + e.target.closest('tr').dataset.id, { licenca: e.target.value }); toast('Licença alterada.'); } catch (er) { toast(er.message, true); } return viewEquipe(); }

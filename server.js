@@ -295,7 +295,7 @@ route('PUT', '/api/org', async (req, res, { user, body }) => {
 
 // --- equipe técnica (nomes sugeridos na pauta): admin e chefe de reportagem
 route('PUT', '/api/org/equipe', async (req, res, { user, body }) => {
-  if (!can(user, 'managePrograms')) return err(res, 403, 'Sem permissão.');
+  if (!can(user, 'manageUsers')) return err(res, 403, 'Sem permissão.');
   const org = db.orgs.find(o => o.id === user.orgId);
   const clean = (v) => [...new Set((Array.isArray(v) ? v : []).map(s => String(s).trim()).filter(Boolean))].slice(0, 200).map(s => s.slice(0, 80));
   if (body.cinegrafistas !== undefined) org.cinegrafistas = clean(body.cinegrafistas);
