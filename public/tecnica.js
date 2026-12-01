@@ -22,6 +22,7 @@ function tcIr(dia) { Object.assign(S.tc, { dia, mes: dia.slice(0, 7), semana: tc
 
 async function viewTecnica() {
   if (!S.tc) { S.tc = { aba: 'cal', tipo: '', resp: '', lista: [], hoje: [], pendentes: 0 }; tcIr(today()); }
+  if (S.tc.aba === 'chk') return viewChecklists();
   const s = S.tc, p = tcPeriodo(), meu = s.seq = (s.seq || 0) + 1;
   const [de, ate] = s.aba === 'cal' ? [addDays(p.de, -7), addDays(p.ate, 14)] : [p.de, p.ate];
   const semHoje = tcSemana(today());
@@ -80,7 +81,7 @@ function tcDesenhar() {
   }
   $('#main').innerHTML = `<div class="page tcpage">
     <div class="tc-head"><div><h1>Departamento Técnica</h1><p class="hint">Cronograma de trabalhos técnicos e compromissos diários</p></div><div class="tc-grow"></div>
-      <div class="tc-abas"><button data-tcaba="cal" class="${s.aba === 'cal' ? 'on' : ''}">Calendário</button><button data-tcaba="cro" class="${s.aba === 'cro' ? 'on' : ''}">Cronograma</button></div>
+      <div class="tc-abas"><button data-tcaba="cal" class="${s.aba === 'cal' ? 'on' : ''}">Calendário</button><button data-tcaba="cro" class="${s.aba === 'cro' ? 'on' : ''}">Cronograma</button><button data-tcaba="chk">Check lists</button></div>
       <button class="btn" data-tcimp>Imprimir</button><button class="btn" data-tcpdf>Baixar PDF</button>${S.perms.edit ? '<button class="btn primary" data-tcnovo="">+ Novo trabalho</button>' : ''}</div>
     <div class="tc-stats">${stats.map(([v, r, c]) => `<div class="tc-stat tc-s-${c}"><b>${v}</b><span>${r}</span></div>`).join('')}</div>
     <div class="tc-bar"><h2>${p.titulo}</h2><button class="btn" data-tcmover="-1" aria-label="Anterior">‹</button><button class="btn" data-tcmover="1" aria-label="Próximo">›</button><button class="btn" data-tcmover="0">Hoje</button>

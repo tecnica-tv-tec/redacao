@@ -249,6 +249,42 @@ window.createSupabaseAdapter = function (sb) {
     return { ok: true };
   });
 
+  // check lists de equipamentos (aba dentro de Técnica)
+  const CL_COL = { titulo: 'titulo', data: 'data', dataVolta: 'data_volta', respIda: 'resp_ida', respVolta: 'resp_volta', obs: 'obs', itens: 'itens' };
+  const clDb = (res) => {
+    if (res.error && /tecnica_checklists/.test(res.error.message) && /does not exist|schema cache/i.test(res.error.message)) fail('Os check lists ainda não foram criados no banco de dados (supabase/checklists.sql).');
+    if (res.error && res.error.code === '42501') fail('Sua licença não permite esta ação.', 403);
+    return check(res);
+  };
+  const clApp = (r) => Object.assign({ id: r.id }, Object.fromEntries(Object.entries(CL_COL).map(([k, c]) => [k, r[c] === null ? '' : r[c]])));
+  const clRow = (b) => {
+    const row = Object.fromEntries(Object.entries(CL_COL).filter(([k]) => b[k] !== undefined).map(([k, c]) => [c, b[k]]));
+    if (row.data_volta === '') row.data_volta = null;
+    return Object.assign(row, { updated_by: me.id, updated_at: new Date().toISOString() });
+  };
+  on('GET', '/api/checklists', async () => clDb(await sb.from('tecnica_checklists').select('*').eq('org_id', me.orgId).order('data', { ascending: false }).limit(500)).map(clApp));
+  on('GET', '/api/checklists/:id', async (b, p) => {
+    const r = clDb(await sb.from('tecnica_checklists').select('*').eq('id', p.id).maybeSingle());
+    if (!r) fail('Check list não encontrado.', 404);
+    return clApp(r);
+  });
+  on('POST', '/api/checklists', async (b) => {
+    const r = clDb(await sb.from('tecnica_checklists').insert(Object.assign(clRow(b), { org_id: me.orgId })).select().single());
+    await log('técnica', `Criou o check list ${r.titulo}`);
+    return clApp(r);
+  });
+  on('PUT', '/api/checklists/:id', async (b, p) => {
+    const rows = clDb(await sb.from('tecnica_checklists').update(clRow(b)).eq('id', p.id).select());
+    if (!rows.length) fail('Check list não encontrado ou sem permissão.', 404);
+    return clApp(rows[0]);
+  });
+  on('DELETE', '/api/checklists/:id', async (b, p) => {
+    const rows = clDb(await sb.from('tecnica_checklists').delete().eq('id', p.id).select());
+    if (!rows.length) fail('Check list não encontrado ou sem permissão.', 404);
+    await log('técnica', `Excluiu o check list ${rows[0].titulo}`);
+    return { ok: true };
+  });
+
   // pautas
   on('GET', '/api/pautas', async (b, p, q) => {
     let qb = sb.from('pautas').select('*').eq('org_id', me.orgId).eq('deleted', false);

@@ -15,7 +15,7 @@ const SESSION_DAYS = 7;
 const LOCK_MS = 60 * 1000;
 
 // ---------------------------------------------------------------- banco
-let db = { orgs: [], users: [], sessions: [], programs: [], pautas: [], rundowns: [], items: [], logs: [], capas: [], tecnica: [] };
+let db = { orgs: [], users: [], sessions: [], programs: [], pautas: [], rundowns: [], items: [], logs: [], capas: [], tecnica: [], checklists: [] };
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 if (fs.existsSync(DB_FILE)) {
   db = Object.assign(db, JSON.parse(fs.readFileSync(DB_FILE, 'utf8')));
@@ -348,6 +348,30 @@ route('PUT', '/api/tecnica/:id', async (req, res, { user, body, params }) => {
 route('DELETE', '/api/tecnica/:id', async (req, res, { user, params }) => {
   const i = db.tecnica.findIndex(t => t.id === params.id && t.orgId === user.orgId); if (i < 0) return err(res, 404, 'Trabalho não encontrado.');
   const [t] = db.tecnica.splice(i, 1); log(user.orgId, user, 'técnica', `Excluiu ${t.titulo}`); save(); send(res, 200, { ok: true });
+});
+
+// --- check lists de equipamentos
+function clDados(body, base) {
+  const c = Object.assign({ titulo: '', data: '', dataVolta: '', respIda: '', respVolta: '', obs: '', itens: [] }, base);
+  for (const k of ['titulo', 'data', 'dataVolta', 'respIda', 'respVolta', 'obs']) if (body[k] !== undefined) c[k] = String(body[k] || '').slice(0, 4000);
+  if (Array.isArray(body.itens)) c.itens = body.itens.slice(0, 300).map(i => ({ qtd: String((i && i.qtd) || '').slice(0, 10), nome: String((i && i.nome) || '').slice(0, 120), ida: !!(i && i.ida), volta: !!(i && i.volta) }));
+  return c.titulo.trim() && /^\d{4}-\d{2}-\d{2}$/.test(c.data) ? c : null;
+}
+const meuCl = (user, id) => db.checklists.find(c => c.id === id && c.orgId === user.orgId);
+route('GET', '/api/checklists', async (req, res, { user }) => send(res, 200, db.checklists.filter(c => c.orgId === user.orgId)));
+route('GET', '/api/checklists/:id', async (req, res, { user, params }) => { const c = meuCl(user, params.id); return c ? send(res, 200, c) : err(res, 404, 'Check list não encontrado.'); });
+route('POST', '/api/checklists', async (req, res, { user, body }) => {
+  const c = clDados(body, {}); if (!c) return err(res, 400, 'Informe o evento e a data.');
+  Object.assign(c, { id: uid(), orgId: user.orgId }); db.checklists.push(c); log(user.orgId, user, 'técnica', `Criou o check list ${c.titulo}`); save(); send(res, 201, c);
+});
+route('PUT', '/api/checklists/:id', async (req, res, { user, body, params }) => {
+  const atual = meuCl(user, params.id); if (!atual) return err(res, 404, 'Check list não encontrado.');
+  const c = clDados(body, atual); if (!c) return err(res, 400, 'Informe o evento e a data.');
+  Object.assign(atual, c); save(); send(res, 200, atual);
+});
+route('DELETE', '/api/checklists/:id', async (req, res, { user, params }) => {
+  const c = meuCl(user, params.id); if (!c) return err(res, 404, 'Check list não encontrado.');
+  db.checklists.splice(db.checklists.indexOf(c), 1); log(user.orgId, user, 'técnica', `Excluiu o check list ${c.titulo}`); save(); send(res, 200, { ok: true });
 });
 
 route('PUT', '/api/me/password', async (req, res, { user, body }) => {
