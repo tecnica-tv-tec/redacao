@@ -1,7 +1,7 @@
 // =============================================================== TÉCNICA (cronograma e calendário do departamento técnico)
 // Todos consultam; quem tem licença Edição ou Geral cadastra, altera e exclui.
 'use strict';
-const TC_TIPOS = ['Manutenção', 'Transmissão ao vivo', 'Montagem de estúdio', 'Instalação', 'Apoio a pauta', 'TI e redes', 'Programa'];
+const TC_TIPOS = ['Manutenção', 'Transmissão ao vivo', 'Gravação','Montagem de estúdio', 'Instalação', 'Apoio a pauta', 'TI e redes', 'Programa'];
 const TC_STATUS = [['agendado', 'Agendado'], ['andamento', 'Em andamento'], ['concluido', 'Concluído'], ['pendente', 'Pendente'], ['cancelado', 'Cancelado']];
 const TC_FUNCOES = ['Técnico', 'Coordenador Técnico'];
 
@@ -87,7 +87,7 @@ function tcDesenhar() {
       <button class="btn" data-tcimp>Imprimir</button><button class="btn" data-tcpdf>Baixar PDF</button>${S.perms.edit ? '<button class="btn primary" data-tcnovo="">+ Novo trabalho</button>' : ''}</div>
     <div class="tc-stats">${stats.map(([v, r, c]) => `<div class="tc-stat tc-s-${c}"><b>${v}</b><span>${r}</span></div>`).join('')}</div>
     <div class="tc-bar"><h2>${p.titulo}</h2><button class="btn" data-tcmover="-1" aria-label="Anterior">‹</button><button class="btn" data-tcmover="1" aria-label="Próximo">›</button><button class="btn" data-tcmover="0">Hoje</button>
-      <select data-tcfiltro="tipo" aria-label="Tipo de trabalho"><option value="">Todos os tipos</option>${opts(TC_TIPOS, s.tipo)}</select>
+      <select data-tcfiltro="tipo" aria-label="Tipo de trabalho"><option value="">Todos os tipos</option>${opts([...TC_TIPOS, ...new Set(s.lista.map(t => t.tipo).filter(t => t && !TC_TIPOS.includes(t)))], s.tipo)}</select>
       <select data-tcfiltro="resp" aria-label="Responsável"><option value="">Toda a equipe</option>${opts(nomes, s.resp)}</select><div class="tc-grow"></div>
       <span class="legend">${TC_STATUS.map(([k, l]) => `<span class="pill tc-s-${k}">${l}</span>`).join(' ')}</span></div>
     ${corpo}</div>`;
@@ -119,7 +119,7 @@ function tcFormulario(trab, quando) {
   const campo = (rot, nome, tipo = 'text', cls = '', extra = '') => `<label class="${cls}">${rot}<input type="${tipo}" name="${nome}" value="${esc(t[nome])}" ${extra} ${ro}></label>`;
   const md = modal(trab ? 'Trabalho técnico' : 'Novo trabalho técnico', `<form id="tc-form" class="tc-form" autocomplete="off">
       ${campo('Serviço', 'titulo', 'text', 'c6', 'required maxlength="160" placeholder="O que será feito"')}
-      <label>Tipo<select name="tipo" ${ro}>${opts(TC_TIPOS.includes(t.tipo) ? TC_TIPOS : [...TC_TIPOS, t.tipo], t.tipo)}</select></label>
+      <label>Tipo<select name="tipo" ${ro}>${opts(TC_TIPOS.includes(t.tipo) ? TC_TIPOS : [...TC_TIPOS, t.tipo], t.tipo)}${pode ? '<option value="__outro">+ Inserir outro tipo…</option>' : ''}</select><input type="text" name="tipoManual" maxlength="60" placeholder="Digite o tipo de trabalho" aria-label="Outro tipo" hidden></label>
       <label>Situação<select name="status" ${ro}>${opts(TC_STATUS, t.status)}</select></label>
       ${campo('Data', 'data', 'date', 'c2', 'required')}${campo('Início', 'inicio', 'time', 'c2')}${campo('Término', 'fim', 'time', 'c2')}
       ${campo('Local', 'local', 'text', '', 'maxlength="160"')}
@@ -132,9 +132,11 @@ function tcFormulario(trab, quando) {
       <div class="err c6" id="tc-erro"></div></form>`,
     { footer: `${trab && pode ? '<span class="tc-excluir"><button class="btn danger" id="tc-excluir">Excluir</button><button class="btn danger" id="tc-excluir-serie" hidden></button></span>' : ''}<button class="btn" data-close>${pode ? 'Cancelar' : 'Fechar'}</button>${pode ? '<button class="btn primary" form="tc-form" id="tc-salvar">Salvar</button>' : ''}` });
   const form = $('#tc-form', md.el), erro = (m) => { $('#tc-erro', md.el).textContent = m; };
+  form.tipo.onchange = () => { const novo = form.tipo.value === '__outro'; form.tipoManual.hidden = !novo; if (novo) form.tipoManual.focus(); };
   form.onsubmit = async (e) => {
     e.preventDefault(); if (!pode) return;
     const f = new FormData(form), corpo = Object.fromEntries(['titulo', 'tipo', 'status', 'data', 'inicio', 'fim', 'local', 'prioridade', 'equipamentos', 'obs'].map(k => [k, String(f.get(k) || '').trim()]));
+    if (corpo.tipo === '__outro') { corpo.tipo = String(f.get('tipoManual') || '').trim(); if (!corpo.tipo) return erro('Digite o tipo de trabalho.'); }
     corpo.responsaveis = [...new Set([...f.getAll('resp'), ...String(f.get('outros') || '').split(',')].map(n => n.trim()).filter(Boolean))];
     if (!corpo.titulo) return erro('Informe o serviço.');
     if (corpo.inicio && corpo.fim && corpo.fim < corpo.inicio) return erro('O término está antes do início.');

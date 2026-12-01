@@ -107,14 +107,13 @@ function clNovo(lista) {
       <div class="field"><label>Local<input type="text" name="local" maxlength="160" placeholder="Ex.: Paço Municipal"></label></div>
       <div class="row2"><div class="field"><label>Data da ida<input type="date" name="data" required value="${today()}"></label></div>
         <div class="field"><label>Data da volta (opcional)<input type="date" name="dataVolta"></label></div></div>
-      <div class="field"><label>Itens<select name="base"><option value="">Padrão da emissora (${CL_PADRAO.length} itens)</option>${lista.map(c => `<option value="${c.id}">Copiar de: ${esc(c.titulo)} — ${fmtDate(c.data)}</option>`).join('')}</select></label></div>
       <div class="err" id="cl-erro"></div></form>`,
     { footer: '<button class="btn" data-close>Cancelar</button><button class="btn primary" form="cl-novo" id="cl-criar">Criar check list</button>' });
   $('#cl-novo', md.el).onsubmit = async (e) => {
     e.preventDefault();
-    const v = Object.fromEntries(new FormData(e.target)), origem = lista.find(c => String(c.id) === v.base);
+    const v = Object.fromEntries(new FormData(e.target));
     if (v.dataVolta && v.dataVolta < v.data) { $('#cl-erro', md.el).textContent = 'A volta está antes da ida.'; return; }
-    const itens = origem ? clValidos(origem).map(i => clItem(i.qtd, i.nome)) : CL_PADRAO.map(([q, n]) => clItem(q, n));
+    const itens = CL_PADRAO.map(([q, n]) => clItem(q, n));   // sempre começa limpo, com os itens padrão
     $('#cl-criar', md.el).disabled = true;
     try {
       const novo = await api('POST', '/api/checklists', { titulo: v.titulo.trim(), local: v.local.trim(), data: v.data, dataVolta: v.dataVolta || '', respIda: '', respVolta: '', obs: '', itens });
