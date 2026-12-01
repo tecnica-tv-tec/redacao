@@ -1,10 +1,11 @@
 // =============================================================== CHECK LISTS (equipamentos que saem e voltam)
 // Aba dentro de Técnica. Cada alteração é salva sozinha; sem conexão, fica no aparelho até conseguir enviar.
 'use strict';
-// itens predefinidos, conforme o modelo da emissora: [quantidade, nome]
-const CL_PADRAO = [['2', 'Cam P2'], ['2', 'Baterias'], ['4', 'cartões'], ['2', 'Tripés Cam'], ['3', 'Fontes Cam'], ['1', 'mesa corte'], ['1', 'mesa áudio'],
-  ['1', 'fone monitoramento áudio'], ['1', 'monitor LCD SWT'], ['1', 'notebook'], ['1', 'monitor vídeo ref'], ['2', 'conversor bidirecional'], ['', 'Intercom'],
-  ['', 'Cabos de áudio'], ['', 'Cabos de vídeo'], ['', 'Extensões A/C'], ['', 'Cabo HDMI'], ['2', 'Cabos USB'], ['', 'Roteador'], ['5', 'Fita adesiva']];
+// itens predefinidos da emissora: [quantidade, nome]; quantidade vazia é preenchida em cada check list
+const CL_PADRAO = [['2', 'Câmera P2'], ['', 'Câmera JVC'], ['', 'Câmera PTZ'], ['2', 'Baterias'], ['4', 'Cartão P2'], ['2', 'Tripés Câmera'], ['3', 'Fonte Câmera'],
+  ['1', 'Mesa de Vídeo'], ['1', 'Mesa de Áudio'], ['1', 'Fone de ouvido'], ['1', 'Monitor de Vídeo'], ['1', 'Notebook'], ['1', 'Monitor Vídeo Referência'],
+  ['2', 'Conversor Bi Direcional'], ['', 'Intercom'], ['', 'Transmissor de Vídeo Hollyland'], ['', 'Cabos de áudio'], ['', 'Cabos de vídeos'], ['', 'Extensões A/C'],
+  ['', 'Estabilizador'], ['', 'Multímetro'], ['', 'Caixa de Ferramentas'], ['', 'Cabo HDMI'], ['2', 'Cabos USB'], ['', 'Roteador'], ['5', 'Fita adesiva']];
 const CL_LADOS = [['ida', 'Ida'], ['volta', 'Volta']];
 const clItem = (qtd = '', nome = '') => ({ qtd, nome, ida: false, volta: false });
 const clTexto = (i) => [i.qtd, i.nome].map(v => String(v || '').trim()).filter(Boolean).join(' ');
