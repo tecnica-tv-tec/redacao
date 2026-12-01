@@ -8,6 +8,25 @@ const CL_PADRAO = [['2', 'Câmera P2'], ['', 'Câmera JVC'], ['', 'Câmera PTZ']
   ['', 'Estabilizador'], ['', 'Multímetro'], ['', 'Caixa de Ferramentas'], ['', 'Cabo HDMI'], ['2', 'Cabos USB'], ['', 'Roteador'], ['5', 'Fita adesiva']];
 const CL_LADOS = [['ida', 'Ida'], ['volta', 'Volta']];
 const clItem = (qtd = '', nome = '') => ({ qtd, nome, ida: false, volta: false });
+const clNome = (n) => String(n || '').trim().toLocaleLowerCase('pt-BR');
+// itens padrão que ainda não estão no check list
+const clAusentes = (c) => CL_PADRAO.filter(([, n]) => !c.itens.some(i => clNome(i.nome) === clNome(n)));
+// nomes do primeiro modelo, atualizados para os atuais
+const CL_ANTIGOS = { 'cam p2': 'Câmera P2', 'cartões': 'Cartão P2', 'tripés cam': 'Tripés Câmera', 'fontes cam': 'Fonte Câmera', 'mesa corte': 'Mesa de Vídeo', 'mesa áudio': 'Mesa de Áudio',
+  'fone monitoramento áudio': 'Fone de ouvido', 'monitor lcd swt': 'Monitor de Vídeo', 'monitor vídeo ref': 'Monitor Vídeo Referência', 'conversor bidirecional': 'Conversor Bi Direcional', 'cabos de vídeo': 'Cabos de vídeos' };
+// A lista já vem com todos os itens predefinidos. Em check list ainda sem marcações, completa o que faltar;
+// nos que já estão em conferência, só atualiza os nomes antigos. Itens digitados à mão ficam no fim.
+function clCompletar(c) {
+  const antes = JSON.stringify(c.itens || []);
+  let itens = (c.itens || []).filter(i => String(i.nome || '').trim() || String(i.qtd || '').trim()).map(i => ({ ...i, nome: CL_ANTIGOS[clNome(i.nome)] || i.nome }));
+  if (!itens.some(i => i.ida || i.volta)) {
+    const usados = new Set();
+    const padrao = CL_PADRAO.map(([q, n]) => { const i = itens.find(x => !usados.has(x) && clNome(x.nome) === clNome(n)); if (!i) return clItem(q, n); usados.add(i); return { ...i, nome: n }; });
+    itens = [...padrao, ...itens.filter(i => !usados.has(i))];
+  }
+  c.itens = itens;
+  return JSON.stringify(itens) !== antes;
+}
 const clTexto = (i) => [i.qtd, i.nome].map(v => String(v || '').trim()).filter(Boolean).join(' ');
 const clValidos = (c) => (c.itens || []).filter(i => String(i.nome || '').trim());
 const clConta = (c, lado) => clValidos(c).filter(i => i[lado]).length;
@@ -88,14 +107,14 @@ function clNovo(lista) {
       <div class="field"><label>Local<input type="text" name="local" maxlength="160" placeholder="Ex.: Paço Municipal"></label></div>
       <div class="row2"><div class="field"><label>Data da ida<input type="date" name="data" required value="${today()}"></label></div>
         <div class="field"><label>Data da volta (opcional)<input type="date" name="dataVolta"></label></div></div>
-      <div class="field"><label>Itens<select name="base"><option value="">Padrão da emissora (${CL_PADRAO.length} itens)</option>${lista.map(c => `<option value="${c.id}">Copiar de: ${esc(c.titulo)} — ${fmtDate(c.data)}</option>`).join('')}<option value="vazio">Começar em branco</option></select></label></div>
+      <div class="field"><label>Itens<select name="base"><option value="">Padrão da emissora (${CL_PADRAO.length} itens)</option>${lista.map(c => `<option value="${c.id}">Copiar de: ${esc(c.titulo)} — ${fmtDate(c.data)}</option>`).join('')}</select></label></div>
       <div class="err" id="cl-erro"></div></form>`,
     { footer: '<button class="btn" data-close>Cancelar</button><button class="btn primary" form="cl-novo" id="cl-criar">Criar check list</button>' });
   $('#cl-novo', md.el).onsubmit = async (e) => {
     e.preventDefault();
     const v = Object.fromEntries(new FormData(e.target)), origem = lista.find(c => String(c.id) === v.base);
     if (v.dataVolta && v.dataVolta < v.data) { $('#cl-erro', md.el).textContent = 'A volta está antes da ida.'; return; }
-    const itens = origem ? clValidos(origem).map(i => clItem(i.qtd, i.nome)) : v.base === 'vazio' ? [clItem()] : CL_PADRAO.map(([q, n]) => clItem(q, n));
+    const itens = origem ? clValidos(origem).map(i => clItem(i.qtd, i.nome)) : CL_PADRAO.map(([q, n]) => clItem(q, n));
     $('#cl-criar', md.el).disabled = true;
     try {
       const novo = await api('POST', '/api/checklists', { titulo: v.titulo.trim(), local: v.local.trim(), data: v.data, dataVolta: v.dataVolta || '', respIda: '', respVolta: '', obs: '', itens });
@@ -112,8 +131,10 @@ async function clAbrir(id) {
   }
   if (!clAtivo(meu)) return;
   if (pendente) { c = pendente.c; }
+  const completou = S.perms.edit && clCompletar(c);
   clEditor(c);
-  if (pendente && S.perms.edit) clEnviarJa(c.id);
+  if (completou) clSalvar(c);
+  else if (pendente && S.perms.edit) clEnviarJa(c.id);
 }
 function clEditor(c) {
   const pode = !!S.perms.edit, ro = pode ? '' : 'disabled';
@@ -122,11 +143,12 @@ function clEditor(c) {
   $('#main').innerHTML = `<div class="page tcpage">${clTopo()}
     <div class="cl-acoes"><button class="btn" data-cl-voltar>‹ Todos os check lists</button><span id="cl-aviso" class="hint">${pode ? 'As alterações são salvas automaticamente.' : 'Somente consulta (licença de leitura).'}</span><div class="tc-grow"></div>
       <button class="btn" data-cl-imp>Imprimir</button><button class="btn" data-cl-pdf>Baixar PDF</button>${pode ? '<button class="btn danger" data-cl-excluir>Excluir</button>' : ''}</div>
+    <datalist id="cl-equip">${CL_PADRAO.map(([, n]) => `<option value="${esc(n)}"></option>`).join('')}</datalist>
     <datalist id="cl-nomes">${nomes.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
     <div class="card"><div class="pad cl-dados">${campo('Nome do evento', 'titulo', 'text', 'maxlength="160"')}${campo('Local', 'local', 'text', 'maxlength="160" placeholder="Onde será"')}${campo('Data da ida', 'data', 'date')}${campo('Data da volta', 'dataVolta', 'date')}
       ${campo('Responsável pela ida', 'respIda', 'text', 'list="cl-nomes" maxlength="80" placeholder="Escolha ou digite"')}${campo('Responsável pela volta', 'respVolta', 'text', 'list="cl-nomes" maxlength="80" placeholder="Escolha ou digite"')}</div></div>
     <div class="card"><table class="cl-tab"><thead><tr><th class="cl-q">Qtd.</th><th>Equipamento</th>${CL_LADOS.map(([k, r]) => `<th class="cl-m">${r}<small id="cl-n-${k}"></small>${pode ? `<button type="button" class="btn sm" data-cl-todos="${k}">Todos</button>` : ''}</th>`).join('')}${pode ? '<th class="cl-x"></th>' : ''}</tr></thead><tbody id="cl-itens"></tbody></table>
-      <div class="pad">${pode ? '<button class="btn" data-cl-add>+ Adicionar item</button> ' : ''}<span id="cl-falta" class="cl-nota falta"></span></div></div>
+      <div class="pad">${pode ? '<button class="btn" data-cl-add>+ Adicionar item</button> <button class="btn" data-cl-padrao>Incluir itens padrão</button> ' : ''}<span id="cl-falta" class="cl-nota falta"></span></div></div>
     <div class="card"><div class="pad cl-dados"><label class="cl-largo">Observações<textarea data-c="obs" rows="3" maxlength="4000" placeholder="Avarias, itens extras, pendências…" ${ro}>${esc(c.obs)}</textarea></label></div></div></div>`;
   const resumo = () => {
     const total = clValidos(c).length, falta = clFaltando(c);
@@ -136,7 +158,7 @@ function clEditor(c) {
   };
   const linhas = () => {
     $('#cl-itens').innerHTML = c.itens.map((i, n) => `<tr data-i="${n}"><td class="cl-q"><input type="text" data-k="qtd" value="${esc(i.qtd)}" maxlength="10" inputmode="numeric" aria-label="Quantidade" ${ro}></td>
-      <td><input type="text" data-k="nome" value="${esc(i.nome)}" maxlength="120" placeholder="Nome do equipamento" aria-label="Equipamento" ${ro}></td>
+      <td><input type="text" data-k="nome" value="${esc(i.nome)}" maxlength="120" list="cl-equip" placeholder="Escolha na lista ou digite o equipamento" aria-label="Equipamento" ${ro}></td>
       ${CL_LADOS.map(([k, r]) => `<td class="cl-m"><label><input type="checkbox" data-k="${k}" ${i[k] ? 'checked' : ''} aria-label="${r}: ${esc(clTexto(i) || 'item')}" ${ro}></label></td>`).join('')}
       ${pode ? '<td class="cl-x"><button type="button" class="btn sm danger" data-cl-del aria-label="Remover item">×</button></td>' : ''}</tr>`).join('') || '<tr><td colspan="5" class="empty">Sem itens.</td></tr>';
     resumo();
@@ -149,6 +171,11 @@ function clEditor(c) {
     if (t.dataset.c) { if ((t.dataset.c === 'data' || t.dataset.c === 'titulo') && !t.value.trim()) return; c[t.dataset.c] = t.value; }
     else if (t.dataset.k) c.itens[+t.closest('tr').dataset.i][t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value;
     else return;
+    // escolheu um equipamento da lista: traz a quantidade padrão, se estiver vazia
+    if (t.dataset.k === 'nome') {
+      const tr = t.closest('tr'), i = c.itens[+tr.dataset.i], padrao = CL_PADRAO.find(([, n]) => clNome(n) === clNome(t.value));
+      if (padrao && padrao[0] && !i.qtd) { i.qtd = padrao[0]; tr.querySelector('[data-k="qtd"]').value = padrao[0]; }
+    }
     resumo(); clSalvar(c);
   };
   $('#main').onchange = null;
@@ -160,6 +187,12 @@ function clEditor(c) {
     if (q('[data-cl-pdf]')) return clPdf(c);
     if (!pode) return;
     if (q('[data-cl-add]')) { c.itens.push(clItem()); linhas(); clSalvar(c); const ult = $$('#cl-itens [data-k="nome"]').at(-1); ult.focus(); }
+    else if (q('[data-cl-padrao]')) {
+      const novos = clAusentes(c);
+      if (!novos.length) return toast('Todos os itens padrão já estão neste check list.');
+      c.itens = [...c.itens.filter(i => i.nome.trim() || i.qtd), ...novos.map(([qt, n]) => clItem(qt, n))];
+      linhas(); clSalvar(c); toast(`${novos.length} item(ns) incluído(s).`);
+    }
     else if (q('[data-cl-del]')) {
       const n = +q('tr').dataset.i, i = c.itens[n];
       if (i.nome.trim() && !confirm(`Remover "${clTexto(i)}" deste check list?`)) return;
