@@ -141,13 +141,13 @@ function clEditor(c) {
   const campo = (rot, k, tipo = 'text', extra = '') => `<label>${rot}<input type="${tipo}" data-c="${k}" value="${esc(c[k])}" ${extra} ${ro}></label>`;
   $('#main').innerHTML = `<div class="page tcpage">${clTopo()}
     <div class="cl-acoes"><button class="btn" data-cl-voltar>‹ Todos os check lists</button><span id="cl-aviso" class="hint">${pode ? 'As alterações são salvas automaticamente.' : 'Somente consulta (licença de leitura).'}</span><div class="tc-grow"></div>
-      <button class="btn" data-cl-imp>Imprimir</button><button class="btn" data-cl-pdf>Baixar PDF</button>${pode ? '<button class="btn danger" data-cl-excluir>Excluir</button>' : ''}</div>
+      ${pode ? '<button class="btn primary" data-cl-salvar>Salvar</button>' : ''}<button class="btn" data-cl-imp>Imprimir</button><button class="btn" data-cl-pdf>Baixar PDF</button>${pode ? '<button class="btn danger" data-cl-excluir>Excluir</button>' : ''}</div>
     <datalist id="cl-equip">${CL_PADRAO.map(([, n]) => `<option value="${esc(n)}"></option>`).join('')}</datalist>
     <datalist id="cl-nomes">${nomes.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
     <div class="card"><div class="pad cl-dados">${campo('Nome do evento', 'titulo', 'text', 'maxlength="160"')}${campo('Local', 'local', 'text', 'maxlength="160" placeholder="Onde será"')}${campo('Data da ida', 'data', 'date')}${campo('Data da volta', 'dataVolta', 'date')}
       ${campo('Responsável pela ida', 'respIda', 'text', 'list="cl-nomes" maxlength="80" placeholder="Escolha ou digite"')}${campo('Responsável pela volta', 'respVolta', 'text', 'list="cl-nomes" maxlength="80" placeholder="Escolha ou digite"')}</div></div>
     <div class="card"><table class="cl-tab"><thead><tr><th class="cl-q">Qtd.</th><th>Equipamento</th>${CL_LADOS.map(([k, r]) => `<th class="cl-m">${r}<small id="cl-n-${k}"></small>${pode ? `<button type="button" class="btn sm" data-cl-todos="${k}">Todos</button>` : ''}</th>`).join('')}${pode ? '<th class="cl-x"></th>' : ''}</tr></thead><tbody id="cl-itens"></tbody></table>
-      <div class="pad">${pode ? '<button class="btn" data-cl-add>+ Adicionar item</button> <button class="btn" data-cl-padrao>Incluir itens padrão</button> ' : ''}<span id="cl-falta" class="cl-nota falta"></span></div></div>
+      <div class="pad">${pode ? '<button class="btn" data-cl-add>+ Adicionar item</button> <button class="btn" data-cl-padrao>Incluir itens padrão</button> <button class="btn primary" data-cl-salvar>Salvar</button> ' : ''}<span id="cl-falta" class="cl-nota falta"></span></div></div>
     <div class="card"><div class="pad cl-dados"><label class="cl-largo">Observações<textarea data-c="obs" rows="3" maxlength="4000" placeholder="Avarias, itens extras, pendências…" ${ro}>${esc(c.obs)}</textarea></label></div></div></div>`;
   const resumo = () => {
     const total = clValidos(c).length, falta = clFaltando(c);
@@ -185,6 +185,11 @@ function clEditor(c) {
     if (q('[data-cl-imp]')) return clImprimir(c);
     if (q('[data-cl-pdf]')) return clPdf(c);
     if (!pode) return;
+    if (q('[data-cl-salvar]')) {   // grava na hora e confirma (além do salvamento automático)
+      const b = q('[data-cl-salvar]'); b.disabled = true;
+      clSalvar(c); await clEnviarJa(c.id); b.disabled = false;
+      return clPendente(c.id) ? toast('Não foi possível salvar no sistema. A cópia está neste aparelho.', true) : toast('Check list salvo.');
+    }
     if (q('[data-cl-add]')) { c.itens.push(clItem()); linhas(); clSalvar(c); const ult = $$('#cl-itens [data-k="nome"]').at(-1); ult.focus(); }
     else if (q('[data-cl-padrao]')) {
       const novos = clAusentes(c);
