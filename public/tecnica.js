@@ -10,7 +10,6 @@ const tcOrdem = (a, b) => `${a.data} ${a.inicio || '99'} ${a.titulo}`.localeComp
 const tcData = (d, o) => new Date(d + 'T12:00:00').toLocaleDateString('pt-BR', o);
 const tcMaius = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const tcEquipe = () => [...new Set(funcionarios().filter(f => temFuncao(f, TC_FUNCOES)).map(f => f.nome))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-const tcResp = (t) => (t.responsaveis || []).join(', ');
 // compromisso que se repete: mesmo serviço, tipo e horário
 const tcMesmaSerie = (a, b) => a.titulo === b.titulo && a.tipo === b.tipo && a.inicio === b.inicio && a.fim === b.fim;
 // período mostrado: o mês do calendário ou a semana do cronograma
@@ -23,7 +22,7 @@ function tcPeriodo() {
 function tcIr(dia) { Object.assign(S.tc, { dia, mes: dia.slice(0, 7), semana: tcSemana(dia) }); }
 
 async function viewTecnica() {
-  if (!S.tc) { S.tc = { aba: 'cal', tipo: '', resp: '', lista: [], hoje: [], pendentes: 0 }; tcIr(today()); }
+  if (!S.tc) { S.tc = { aba: 'cal', tipo: '', lista: [], hoje: [], pendentes: 0 }; tcIr(today()); }
   if (S.tc.aba === 'chk') return viewChecklists();
   const s = S.tc, p = tcPeriodo(), meu = s.seq = (s.seq || 0) + 1;
   const [de, ate] = s.aba === 'cal' ? [addDays(p.de, -7), addDays(p.ate, 14)] : [p.de, p.ate];
@@ -45,13 +44,13 @@ async function viewTecnica() {
   s.lista = dados[0].sort(tcOrdem); s.hoje = dados[1]; s.pendentes = dados[2].length;
   tcDesenhar();
 }
-const tcFiltrados = () => S.tc.lista.filter(t => (!S.tc.tipo || t.tipo === S.tc.tipo) && (!S.tc.resp || (t.responsaveis || []).includes(S.tc.resp)));
+const tcFiltrados = () => S.tc.lista.filter(t => (!S.tc.tipo || t.tipo === S.tc.tipo));
 
 function tcCartao(t) {
   return `<button class="tc-job tc-s-${t.status}" data-tc="${t.id}">
     <span class="tc-hora"><b>${esc(t.inicio || '—')}</b><small>${t.fim ? 'até ' + esc(t.fim) : ''}</small></span>
     <span class="tc-info"><span class="tc-tipo">${esc(t.tipo)}${t.prioridade === 'Alta' ? '<em>● Prioridade alta</em>' : ''}</span><b class="tc-titulo">${esc(t.titulo)}</b>
-      <span class="tc-meta"><span>Local <b>${esc(t.local || '—')}</b></span><span>Responsável <b>${esc(tcResp(t) || '—')}</b></span>${t.equipamentos ? `<span>Equipamentos <b>${esc(t.equipamentos)}</b></span>` : ''}</span></span>
+      <span class="tc-meta"><span>Local <b>${esc(t.local || '—')}</b></span>${t.equipamentos ? `<span>Equipamentos <b>${esc(t.equipamentos)}</b></span>` : ''}</span></span>
     <span class="pill tc-s-${t.status}">${esc(label(TC_STATUS, t.status))}</span></button>`;
 }
 function tcBlocoDia(d, lista) {
@@ -61,7 +60,6 @@ function tcBlocoDia(d, lista) {
 }
 function tcDesenhar() {
   const s = S.tc, p = tcPeriodo(), lista = tcFiltrados(), valem = s.hoje.filter(t => t.status !== 'cancelado');
-  const nomes = [...new Set([...tcEquipe(), ...s.lista.flatMap(t => t.responsaveis || []), ...(s.resp ? [s.resp] : [])])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const stats = [
     [valem.filter(t => t.data === today()).length, 'compromissos hoje', 'agendado-h'],
     [valem.length, 'nesta semana', 'agendado'],
@@ -87,8 +85,7 @@ function tcDesenhar() {
       <button class="btn" data-tcimp>Imprimir</button><button class="btn" data-tcpdf>Baixar PDF</button>${S.perms.edit ? '<button class="btn primary" data-tcnovo="">+ Novo trabalho</button>' : ''}</div>
     <div class="tc-stats">${stats.map(([v, r, c]) => `<div class="tc-stat tc-s-${c}"><b>${v}</b><span>${r}</span></div>`).join('')}</div>
     <div class="tc-bar"><h2>${p.titulo}</h2><button class="btn" data-tcmover="-1" aria-label="Anterior">‹</button><button class="btn" data-tcmover="1" aria-label="Próximo">›</button><button class="btn" data-tcmover="0">Hoje</button>
-      <select data-tcfiltro="tipo" aria-label="Tipo de trabalho"><option value="">Todos os tipos</option>${opts([...TC_TIPOS, ...new Set(s.lista.map(t => t.tipo).filter(t => t && !TC_TIPOS.includes(t)))], s.tipo)}</select>
-      <select data-tcfiltro="resp" aria-label="Responsável"><option value="">Toda a equipe</option>${opts(nomes, s.resp)}</select><div class="tc-grow"></div>
+      <select data-tcfiltro="tipo" aria-label="Tipo de trabalho"><option value="">Todos os tipos</option>${opts([...TC_TIPOS, ...new Set(s.lista.map(t => t.tipo).filter(t => t && !TC_TIPOS.includes(t)))], s.tipo)}</select><div class="tc-grow"></div>
       <span class="legend">${TC_STATUS.map(([k, l]) => `<span class="pill tc-s-${k}">${l}</span>`).join(' ')}</span></div>
     ${corpo}</div>`;
   const main = $('#main');
@@ -114,8 +111,7 @@ function tcDesenhar() {
 
 function tcFormulario(trab, quando) {
   const pode = !!S.perms.edit, ro = pode ? '' : 'disabled';
-  const t = trab || { data: quando || S.tc.dia, inicio: '', fim: '', tipo: TC_TIPOS[0], titulo: '', local: '', responsaveis: [], equipamentos: '', prioridade: 'Normal', status: 'agendado', obs: '' };
-  const equipe = tcEquipe(), marcados = t.responsaveis || [], outros = marcados.filter(n => !equipe.includes(n));
+  const t = trab || { data: quando || S.tc.dia, inicio: '', fim: '', tipo: TC_TIPOS[0], titulo: '', local: '', equipamentos: '', prioridade: 'Normal', status: 'agendado', obs: '' };
   const campo = (rot, nome, tipo = 'text', cls = '', extra = '') => `<label class="${cls}">${rot}<input type="${tipo}" name="${nome}" value="${esc(t[nome])}" ${extra} ${ro}></label>`;
   const md = modal(trab ? 'Trabalho técnico' : 'Novo trabalho técnico', `<form id="tc-form" class="tc-form" autocomplete="off">
       ${campo('Serviço', 'titulo', 'text', 'c6', 'required maxlength="160" placeholder="O que será feito"')}
@@ -124,9 +120,6 @@ function tcFormulario(trab, quando) {
       ${campo('Data', 'data', 'date', 'c2', 'required')}${campo('Início', 'inicio', 'time', 'c2')}${campo('Término', 'fim', 'time', 'c2')}
       ${campo('Local', 'local', 'text', '', 'maxlength="160"')}
       <label>Prioridade<select name="prioridade" ${ro}>${opts(['Normal', 'Alta'], t.prioridade)}</select></label>
-      <fieldset class="c6"><legend>Responsáveis</legend>
-        ${equipe.map(n => `<label class="tc-check"><input type="checkbox" name="resp" value="${esc(n)}" ${marcados.includes(n) ? 'checked' : ''} ${ro}> ${esc(n)}</label>`).join('') || '<p class="hint">Para listar nomes aqui, cadastre a função <b>Técnico</b> ou <b>Coordenador Técnico</b> em Equipe → Funcionários.</p>'}
-        <input type="text" name="outros" value="${esc(outros.join(', '))}" placeholder="Outros nomes (separe por vírgula)" aria-label="Outros responsáveis" ${ro}></fieldset>
       ${campo('Equipamentos', 'equipamentos', 'text', 'c6', 'maxlength="400"')}
       <label class="c6">Observações<textarea name="obs" rows="3" maxlength="4000" ${ro}>${esc(t.obs)}</textarea></label>
       <div class="err c6" id="tc-erro"></div></form>`,
@@ -137,7 +130,6 @@ function tcFormulario(trab, quando) {
     e.preventDefault(); if (!pode) return;
     const f = new FormData(form), corpo = Object.fromEntries(['titulo', 'tipo', 'status', 'data', 'inicio', 'fim', 'local', 'prioridade', 'equipamentos', 'obs'].map(k => [k, String(f.get(k) || '').trim()]));
     if (corpo.tipo === '__outro') { corpo.tipo = String(f.get('tipoManual') || '').trim(); if (!corpo.tipo) return erro('Digite o tipo de trabalho.'); }
-    corpo.responsaveis = [...new Set([...f.getAll('resp'), ...String(f.get('outros') || '').split(',')].map(n => n.trim()).filter(Boolean))];
     if (!corpo.titulo) return erro('Informe o serviço.');
     if (corpo.inicio && corpo.fim && corpo.fim < corpo.inicio) return erro('O término está antes do início.');
     const botao = $('#tc-salvar', md.el); botao.disabled = true;
@@ -169,14 +161,14 @@ function tcFormulario(trab, quando) {
 }
 
 // ---------- impressão e PDF do período mostrado (com os filtros aplicados)
-const TC_COLUNAS = ['Data', 'Horário', 'Tipo', 'Serviço', 'Local', 'Responsáveis', 'Equipamentos', 'Situação'];
+const TC_COLUNAS = ['Data', 'Horário', 'Tipo', 'Serviço', 'Local', 'Equipamentos', 'Situação'];
 function tcRelatorio() {
   const p = tcPeriodo(), s = S.tc;
   const linhas = tcFiltrados().filter(t => t.data >= p.de && t.data <= p.ate).map(t => [
     `${tcData(t.data, { day: '2-digit', month: '2-digit' })} (${tcData(t.data, { weekday: 'short' }).replace('.', '')})`,
     [t.inicio, t.fim].filter(Boolean).join(' – '), t.tipo, t.titulo + (t.prioridade === 'Alta' ? ' (prioridade alta)' : '') + (t.obs ? `\nObs.: ${t.obs}` : ''),
-    t.local || '', tcResp(t), t.equipamentos || '', label(TC_STATUS, t.status)]);
-  const filtros = [s.tipo, s.resp].filter(Boolean).join(' · ');
+    t.local || '', t.equipamentos || '', label(TC_STATUS, t.status)]);
+  const filtros = [s.tipo].filter(Boolean).join(' · ');
   return { linhas, titulo: `Cronograma técnico — ${p.titulo}`, sub: [(S.org && S.org.name) || '', filtros].filter(Boolean).join(' · '), arquivo: `CRONOGRAMA TECNICO - ${fmtDate(p.de).replace(/\//g, '-')} a ${fmtDate(p.ate).replace(/\//g, '-')}` };
 }
 function tcImprimir() {
@@ -204,7 +196,7 @@ async function tcPdf() {
     doc.autoTable({ startY: 31, margin: { left: M, right: M, top: 12, bottom: 14 }, head: [TC_COLUNAS], body: r.linhas.map(l => l.map(pdfSafe)), theme: 'grid', rowPageBreak: 'avoid',
       styles: { font: 'helvetica', fontSize: 8.6, textColor: [20, 22, 26], lineColor: [204, 210, 217], lineWidth: 0.2, cellPadding: 1.8, valign: 'top' },
       headStyles: { fillColor: B, textColor: 255, fontStyle: 'bold', fontSize: 7.8 },
-      columnStyles: { 0: { cellWidth: 22 }, 1: { cellWidth: 24 }, 2: { cellWidth: 28 }, 3: { cellWidth: 70 }, 4: { cellWidth: 34 }, 5: { cellWidth: 34 }, 7: { cellWidth: 22 } } });
+      columnStyles: { 0: { cellWidth: 22 }, 1: { cellWidth: 24 }, 2: { cellWidth: 28 }, 3: { cellWidth: 90 }, 4: { cellWidth: 40 }, 6: { cellWidth: 22 } } });
     const total = doc.getNumberOfPages();
     for (let n = 1; n <= total; n++) { doc.setPage(n); doc.setFontSize(7.5); doc.setTextColor(120); doc.text(`Página ${n} de ${total}`, W - M, 204, { align: 'right' }); }
     doc.save(`${r.arquivo}.pdf`); toast('PDF baixado.');
