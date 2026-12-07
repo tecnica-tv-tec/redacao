@@ -2,9 +2,9 @@
 // Aba dentro de Técnica. Cada alteração é salva sozinha; sem conexão, fica no aparelho até conseguir enviar.
 'use strict';
 // itens predefinidos da emissora: [quantidade, nome]; quantidade vazia é preenchida em cada check list
-const CL_PADRAO = [['2', 'Câmera P2'], ['', 'Câmera JVC'], ['', 'Câmera PTZ'], ['2', 'Baterias'], ['4', 'Cartão P2'], ['2', 'Tripés Câmera'], ['3', 'Fonte Câmera'],
+const CL_PADRAO = [['2', 'Câmera P2'], ['', 'Câmera JVC'], ['', 'Câmera PTZ'], ['2', 'Baterias'], ['4', 'Cartão P2'], ['2', 'Tripé de Câmera'], ['3', 'Fonte Câmera'],
   ['1', 'Mesa de Vídeo'], ['1', 'Mesa de Áudio'], ['1', 'Fone de ouvido'], ['1', 'Monitor de Vídeo'], ['1', 'Notebook'], ['1', 'Monitor Vídeo Referência'],
-  ['2', 'Conversor Bi Direcional'], ['', 'Intercom'], ['', 'Transmissor de Vídeo Hollyland'], ['', 'Cabos de áudio'], ['', 'Cabos de vídeos'], ['', 'Extensões A/C'],
+  ['2', 'Conversor Bi Direcional'], ['', 'Intercom'], ['', 'Transmissor de Vídeo Hollyland'], ['', 'Cabos de áudio'], ['', 'Cabos de vídeos'], ['', 'Extensões A/C'], ['', 'Passa cabo'],
   ['', 'Estabilizador'], ['', 'Multímetro'], ['', 'Caixa de Ferramentas'], ['', 'Cabo HDMI'], ['2', 'Cabos USB'], ['', 'Roteador'], ['5', 'Fita adesiva']];
 const CL_LADOS = [['ida', 'Ida'], ['volta', 'Volta']];
 const clItem = (qtd = '', nome = '') => ({ qtd, nome, ida: false, volta: false });
@@ -12,7 +12,7 @@ const clNome = (n) => String(n || '').trim().toLocaleLowerCase('pt-BR');
 // itens padrão que ainda não estão no check list
 const clAusentes = (c) => CL_PADRAO.filter(([, n]) => !c.itens.some(i => clNome(i.nome) === clNome(n)));
 // nomes do primeiro modelo, atualizados para os atuais
-const CL_ANTIGOS = { 'cam p2': 'Câmera P2', 'cartões': 'Cartão P2', 'tripés cam': 'Tripés Câmera', 'fontes cam': 'Fonte Câmera', 'mesa corte': 'Mesa de Vídeo', 'mesa áudio': 'Mesa de Áudio',
+const CL_ANTIGOS = { 'cam p2': 'Câmera P2', 'cartões': 'Cartão P2', 'tripés cam': 'Tripé de Câmera', 'tripés câmera': 'Tripé de Câmera', 'fontes cam': 'Fonte Câmera', 'mesa corte': 'Mesa de Vídeo', 'mesa áudio': 'Mesa de Áudio',
   'fone monitoramento áudio': 'Fone de ouvido', 'monitor lcd swt': 'Monitor de Vídeo', 'monitor vídeo ref': 'Monitor Vídeo Referência', 'conversor bidirecional': 'Conversor Bi Direcional', 'cabos de vídeo': 'Cabos de vídeos' };
 // A lista já vem com todos os itens predefinidos. Em check list ainda sem marcações, completa o que faltar;
 // nos que já estão em conferência, só atualiza os nomes antigos. Itens digitados à mão ficam no fim.
